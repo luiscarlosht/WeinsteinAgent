@@ -62,3 +62,7 @@ Thumbs.db
 
 # Jupyter
 .ipynb_checkpoints/
+
+# Local trading data and generated research archives
+/data/
+/research/profile_history/
