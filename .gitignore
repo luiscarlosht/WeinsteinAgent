@@ -1,0 +1,64 @@
+# ==========================================
+# WeinsteinAgent - Git Ignore
+# ==========================================
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# Credentials and secrets
+creds/
+credentials/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+service_account*.json
+
+# Financial account exports
+Accounts_History_*.csv
+Portfolio_Positions_*.csv
+
+# Generated reports and runtime state
+/output/
+/state/
+
+# Logs
+*.log
+*.log.*
+cron_*.log*
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+*.pid
+*.lock
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# IDE configuration
+.idea/
+.vscode/
+
+# Jupyter
+.ipynb_checkpoints/
