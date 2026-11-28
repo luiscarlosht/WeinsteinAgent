@@ -27,13 +27,20 @@ from typing import Optional
 
 import pandas as pd
 
+from weinstein_storage import (
+    csv_exists,
+    resolve_csv,
+    read_csv_any,
+)
+
+
 
 def read_csv_safe(path: str | Path) -> pd.DataFrame:
     try:
-        return pd.read_csv(path)
+        return read_csv_any(path)
     except Exception:
         try:
-            return pd.read_csv(path, engine="python", on_bad_lines="skip")
+            return read_csv_any(path, engine="python", on_bad_lines="skip")
         except Exception:
             return pd.DataFrame()
 
@@ -165,13 +172,14 @@ def infer_sim_first_dates_from_events(parity_dir: str) -> pd.DataFrame:
     candidates = []
     # The effective F artifact is a latest-state snapshot. Keep the dated raw
     # replay stream for lifecycle timing until META exports per-date decisions.
-    f_pattern = "sim_F_base_events.csv" if os.path.exists(os.path.join(parity_dir, "sim_F_base_events.csv")) else "sim_F_effective_events.csv"
+    f_pattern = "sim_F_base_events.csv" if csv_exists(os.path.join(parity_dir, "sim_F_base_events.csv")) else "sim_F_effective_events.csv"
     for pattern, label in [
         ("sim_D_replay_events.csv", "D"),
         (f_pattern, "F"),
     ]:
-        for f in glob.glob(os.path.join(parity_dir, pattern)):
-            candidates.append((f, label))
+        path = Path(parity_dir) / pattern
+        if csv_exists(path):
+            candidates.append((str(resolve_csv(path)), label))
 
     rows = []
     seen_files = set()

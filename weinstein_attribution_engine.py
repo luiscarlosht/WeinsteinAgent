@@ -37,6 +37,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from weinstein_storage import read_csv_any
 
 
 DEFAULT_PARITY_ROOT = Path("output/daily_parity")
@@ -57,21 +58,42 @@ def latest_dir(root: Path) -> Path:
     dirs = [p for p in root.iterdir() if p.is_dir()]
     if not dirs:
         raise FileNotFoundError(f"No parity run folders found under: {root}")
-    return max(dirs, key=lambda p: p.stat().st_mtime)
+    import re
+    runs = [
+        p for p in dirs
+        if re.fullmatch(r"\d{8}_\d{6}", p.name)
+    ]
+    if not runs:
+        raise FileNotFoundError(
+            f"No timestamped parity runs under: {root}"
+        )
+    return max(runs, key=lambda p: p.name)
 
 
 def latest_file(folder: Path, pattern: str) -> Path | None:
-    files = sorted(folder.glob(pattern), key=lambda p: p.stat().st_mtime, reverse=True)
-    return files[0] if files else None
+    candidates = {}
+    for path in folder.glob(pattern + ".gz"):
+        if path.is_file():
+            candidates[path.name[:-3]] = path
+    for path in folder.glob(pattern):
+        if path.is_file():
+            candidates[path.name] = path
+    return max(
+        candidates.values(),
+        key=lambda p: p.stat().st_mtime,
+        default=None,
+    )
 
 
 def read_csv(path: Path | None) -> pd.DataFrame:
-    if not path or not path.exists():
+    if path is None:
         return pd.DataFrame()
     try:
-        return pd.read_csv(path)
+        return read_csv_any(path)
+    except FileNotFoundError:
+        return pd.DataFrame()
     except Exception:
-        return pd.read_csv(path, engine="python")
+        return read_csv_any(path, engine="python")
 
 
 def clean_signal_value(v) -> str:

@@ -32,6 +32,15 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from weinstein_storage import csv_exists, resolve_csv
+
+
+def available_csv(path):
+    if csv_exists(path):
+        return str(resolve_csv(path))
+    return str(path)
+
+
 from weinstein_prod_history import read_prod_history_for_date, summarize_prod_history
 
 from weinstein_account_profiles import (
@@ -135,9 +144,9 @@ def latest_parity_dir(out_dir: str = "output/daily_parity") -> str:
     if not dirs:
         return ""
     # Prefer dirs containing at least one useful daily parity output.
-    dirs = sorted(dirs, key=os.path.getmtime, reverse=True)
+    dirs = sorted(dirs, key=lambda p: Path(p).name, reverse=True)
     for d in dirs:
-        if glob.glob(os.path.join(d, "sim_D_replay_events.csv")) or glob.glob(os.path.join(d, "daily_account_recommendations_*.csv")):
+        if csv_exists(os.path.join(d, "sim_D_replay_events.csv")) or glob.glob(os.path.join(d, "daily_account_recommendations_*.csv")):
             return d
     return dirs[0]
 
@@ -146,10 +155,11 @@ def read_latest_parity(parity_dir: str) -> tuple[pd.DataFrame, pd.DataFrame, pd.
     if not parity_dir:
         return pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), {}
 
-    sim_d = _read_csv(os.path.join(parity_dir, "sim_D_replay_events.csv"))
+    sim_d = _read_csv(available_csv(os.path.join(parity_dir, "sim_D_replay_events.csv")))
     effective_f_path = os.path.join(parity_dir, "sim_F_effective_events.csv")
-    if not Path(effective_f_path).exists():
+    if not csv_exists(effective_f_path):
         effective_f_path = os.path.join(parity_dir, "sim_F_base_events.csv")
+    effective_f_path = available_csv(effective_f_path)
     sim_f = _read_csv(effective_f_path)
 
     meta_path = latest_file(os.path.join(parity_dir, "daily_meta_f_decisions_*.csv")) or os.path.join(parity_dir, "sim_F_meta_equity.csv")
