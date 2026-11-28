@@ -10,6 +10,12 @@ from typing import Iterable
 
 import pandas as pd
 
+from weinstein_storage import (
+    csv_exists,
+    resolve_csv,
+    sha256_file,
+)
+
 
 PARITY_DIR = Path("output/daily_parity")
 RESEARCH_DIR = Path("research/profile_history")
@@ -31,7 +37,7 @@ def newest_complete_run() -> Path:
         if not run_dir.is_dir():
             continue
 
-        if all((run_dir / filename).exists() for filename in REQUIRED_FILES.values()):
+        if all(csv_exists(run_dir / filename) for filename in REQUIRED_FILES.values()):
             candidates.append(run_dir)
 
     if not candidates:
@@ -61,8 +67,37 @@ def read_csv_any(path: Path, **kwargs) -> pd.DataFrame:
 def compress_copy(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
 
-    with src.open("rb") as input_file, gzip.open(dst, "wb", compresslevel=9) as output_file:
-        shutil.copyfileobj(input_file, output_file)
+    import os
+    import tempfile
+
+    opener = gzip.open if src.suffix == ".gz" else open
+    expected = sha256_file(src, compressed=src.suffix == ".gz")
+
+    fd, name = tempfile.mkstemp(
+        prefix=".archive-",
+        suffix=".tmp",
+        dir=dst.parent,
+    )
+    os.close(fd)
+    temporary = Path(name)
+
+    try:
+        with opener(src, "rb") as input_file:
+            with gzip.open(
+                temporary, "wb", compresslevel=6
+            ) as output_file:
+                shutil.copyfileobj(input_file, output_file)
+
+        if sha256_file(temporary, compressed=True) != expected:
+            raise ValueError(f"Archive verification failed: {src}")
+
+        with temporary.open("rb") as stream:
+            os.fsync(stream.fileno())
+
+        os.replace(temporary, dst)
+
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def summarize_events(path: Path, profile: str) -> tuple[pd.DataFrame, dict]:
@@ -208,7 +243,9 @@ def main() -> None:
     }
 
     for profile, source in event_sources.items():
-        archive_path = ARCHIVE_DIR / f"{source.name}.gz"
+        source = resolve_csv(source)
+        archive_name = source.name.removesuffix(".gz") + ".gz"
+        archive_path = ARCHIVE_DIR / archive_name
 
         print(f"Compressing {source.name} → {archive_path}")
         compress_copy(source, archive_path)
